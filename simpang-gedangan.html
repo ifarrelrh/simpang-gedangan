@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Simpang Gedangan</title>
+<meta name="claude:search" content="Game mengatur lalu lintas di simpang empat Gedangan, Sidoarjo, dalam bahasa Indonesia. Pemain mengganti lampu merah dan hijau, menutup palang kereta, dan menjaga emosi warga supaya tidak meledak. Tampilan dari atas dengan motor, truk, bus, dan kereta. Traffic control game, time management, simulasi kemacetan.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;700;900&display=swap">
+<style>
+:root{--hijau:#0b6b4a;--tua:#07422f;--kuning:#ffc91f;--merah:#e23b2e;--putih:#fff;--tinta:#10251d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#8f9a6b;color:var(--putih);font:500 16px/1.45 Overpass,"Segoe UI",system-ui,sans-serif;overflow:hidden;color-scheme:dark;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--kuning);outline-offset:3px}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+svg{display:block}
+
+#hud{position:fixed;inset:0 0 auto;display:flex;gap:6px 22px;align-items:center;background:var(--hijau);padding:8px 14px;border-bottom:3px solid var(--putih);flex-wrap:wrap}
+#hud p{margin:0;line-height:1.15}
+#hud small{display:block;font-size:13px;opacity:.9}
+#hud b{font-weight:900;font-size:20px;font-variant-numeric:tabular-nums}
+#mood{flex:1 1 170px}
+#bar{height:14px;border-radius:7px;background:var(--tua);overflow:hidden;margin-top:3px}
+#fill{height:100%;width:100%;background:var(--kuning);transform-origin:0 0;transform:scaleX(0)}
+#fill.gawat{background:var(--merah)}
+#hidup{display:flex;gap:4px;margin-top:2px}
+#hidup svg{width:18px;height:20px;fill:var(--kuning)}
+#hidup svg.off{fill:var(--tua)}
+.ikon{width:44px;height:44px;border-radius:8px;background:var(--tua);display:grid;place-items:center}
+.ikon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#kanan{display:flex;gap:6px}
+
+.arm{position:fixed;left:0;top:0;width:118px;padding:5px;border-radius:10px;background:#1b211f;box-shadow:0 4px 0 #0008;text-align:left}
+.arm:active{box-shadow:none;margin-top:3px}
+.arm i{display:flex;gap:5px;justify-content:center;padding:3px 0 6px}
+.arm i span{width:21px;height:21px;border-radius:50%;background:#3b4441}
+.arm[data-l=r] span:nth-child(1){background:#ff4637;box-shadow:0 0 0 3px #ff463755}
+.arm[data-l=y] span:nth-child(2){background:#ffc91f;box-shadow:0 0 0 3px #ffc91f55}
+.arm[data-l=g] span:nth-child(3){background:#2fe07c;box-shadow:0 0 0 3px #2fe07c55}
+.arm strong{display:flex;justify-content:space-between;gap:4px;background:var(--hijau);border:1.5px solid #fff;border-radius:6px;padding:4px 6px 2px;font-size:14px;line-height:1.2}
+.arm em{font-style:normal;font-variant-numeric:tabular-nums}
+.arm.padat strong{background:var(--merah)}
+.arm.tunggu{outline:3px solid var(--kuning)}
+
+#alat{position:fixed;inset:auto 0 0;display:flex;justify-content:center;gap:8px;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px))}
+#alat button{position:relative;overflow:hidden;min-height:58px;border-radius:12px;padding:7px 14px 5px;background:var(--hijau);border:2px solid #fff;box-shadow:0 4px 0 #0007;line-height:1.2;font-weight:700;flex:0 1 170px}
+#alat small{display:block;font-size:13px;font-weight:500}
+#alat #palang{background:var(--kuning);color:var(--tinta);flex:0 1 230px;border-color:var(--tinta)}
+#palang.tutup{background:var(--merah)!important;color:#fff!important;border-color:#fff!important}
+#palang.ayo{animation:kedip .5s steps(2) infinite}
+@keyframes kedip{50%{background:#fff}}
+#alat button>span{position:relative}
+#alat button::before{content:"";position:absolute;inset:0;background:#04241acc;transform:scaleX(var(--cd,0));transform-origin:100% 0}
+
+#kereta{width:max-content;position:fixed;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;background:var(--kuning);color:var(--tinta);border:2px solid var(--tinta);border-radius:10px;padding:6px 14px 4px;font-weight:700;max-width:calc(100% - 24px);line-height:1.2}
+#kereta.bahaya{background:var(--merah);color:#fff;border-color:#fff}
+#kereta b:empty{display:none}
+#kereta b{flex:none;font-size:26px;font-weight:900;font-variant-numeric:tabular-nums}
+#pesan{position:fixed;left:50%;transform:translateX(-50%);width:max-content;max-width:min(440px,calc(100% - 24px));text-align:center;background:#10251df0;border-radius:10px;padding:9px 16px 7px;font-weight:700;pointer-events:none}
+
+#layar{position:fixed;inset:0;overflow:auto;display:flex;background:#07422f99}
+#layar>section{margin:auto;width:min(860px,100%);padding:22px clamp(16px,4vw,34px);background:var(--hijau);border:4px solid #fff;border-radius:20px;outline:6px solid var(--hijau)}
+#layar.awal>section{width:min(900px,calc(100% - 24px))}
+#layar:not(.awal)>section{width:min(500px,calc(100% - 28px))}
+h1,h2{margin:0;font-weight:900;line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(34px,6vw,52px)}h2{font-size:34px}
+#layar p{margin:8px 0 0;max-width:62ch;text-wrap:pretty}
+#shift{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:10px;margin:18px 0}
+#shift button{text-align:left;background:var(--tua);border-radius:12px;padding:12px 14px 9px;border:2px solid transparent;line-height:1.3}
+#shift button:hover:not(:disabled){border-color:var(--kuning)}
+#shift button:disabled{opacity:.55;cursor:default}
+#shift strong{display:flex;justify-content:space-between;font-size:18px;gap:8px}
+#shift span{font-size:14px}
+.bin{display:inline-flex;gap:2px}
+.bin svg{width:17px;height:17px;fill:#ffffff40}.bin svg.on{fill:var(--kuning)}
+dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 26px;margin:0;font-size:15px;line-height:1.35}
+dt{font-weight:900;color:var(--kuning)}dd{margin:0}
+#hasil .bin{margin:12px 0 4px}#hasil .bin svg{width:44px;height:44px}
+#hasil ul{list-style:none;padding:0;margin:14px 0}
+#hasil li{display:flex;justify-content:space-between;gap:16px;border-top:1px solid #ffffff55;padding:8px 0 5px}
+#hasil li b{font-variant-numeric:tabular-nums}
+.aksi{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.aksi button{min-height:48px;padding:9px 20px 6px;border-radius:10px;font-weight:700;background:var(--tua)}
+.aksi button:first-child{background:var(--kuning);color:var(--tinta)}
+.kunci{font-weight:500}
+@media(hover:none){.kunci{display:none!important}}
+@media(max-width:620px){
+ #hud{padding:6px 10px;gap:4px 14px}#hud b{font-size:18px}#mood{order:5;flex:1 1 calc(100% - 120px)}#kanan{order:6}#hud>:nth-child(4){margin-left:auto}
+ .arm{width:102px}.arm strong{font-size:13px}.arm i span{width:18px;height:18px}
+ #alat{gap:6px;padding-inline:8px}#alat button{padding-inline:6px;font-size:15px}
+ dl{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-height:480px){#pesan{max-width:calc(100% - 24px);padding:4px 14px 2px;font-size:15px}#hud{padding-block:3px;flex-wrap:nowrap}.arm{width:96px;padding:3px}.arm i{padding:2px 0 4px}.arm i span{width:15px;height:15px}.arm strong{font-size:13px;padding-block:2px 0}#alat{padding-block:4px 6px}#alat button{min-height:46px;padding-block:3px 2px}}
+@media(prefers-reduced-motion:reduce){#palang.ayo{animation:none;outline:4px solid #fff}}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Simpang Gedangan dilihat dari atas"></canvas>
+<div id="main" hidden>
+ <header id="hud">
+  <p><small id="namaShift">Shift</small><b id="jam">05.30</b></p>
+  <p><small>Lolos</small><b id="lolos">0</b></p>
+  <div id="mood"><small>Emosi warga</small><div id="bar" role="meter" aria-label="Emosi warga" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div></div>
+  <div><small>Kereta aman</small><div id="hidup"></div></div>
+  <div id="kanan">
+   <button class="ikon" id="suara" aria-label="Suara"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="gel" d="M16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></svg></button>
+   <button class="ikon" id="jeda" aria-label="Jeda"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  </div>
+ </header>
+ <div id="lampu"></div>
+ <div id="kereta" role="status" hidden><b id="eta">14</b><span id="ket"></span></div>
+ <div id="pesan" role="status" hidden></div>
+ <div id="alat">
+  <button id="peluit"><span>Peluit<small id="peluitK">Semua gas</small></span></button>
+  <button id="palang"><span><span id="palangT">Tutup palang</span><small id="palangK">Rel terbuka</small></span></button>
+  <button id="rekayasa"><span>Rekayasa<small id="rekayasaK">Larang belok kanan</small></span></button>
+ </div>
+</div>
+<div id="layar" class="awal">
+ <section id="menu">
+  <h1>Simpang Gedangan</h1>
+  <p>Anda polisi lalu lintas di perempatan paling menguji sabar di Sidoarjo. Atur lampu, tutup palang sebelum kereta lewat, dan jangan sampai warga meledak.</p>
+  <div id="shift"></div>
+  <dl>
+   <div><dt>Lampu</dt><dd>Ketuk papan arah untuk hijau. Arah yang bersilangan otomatis merah. <span class="kunci">Tombol panah atau WASD.</span></dd></div>
+   <div><dt>Palang</dt><dd>Tutup sebelum kereta tiba, lalu segera buka lagi. <span class="kunci">Spasi.</span></dd></div>
+   <div><dt>Antrean di rel</dt><dd>Mobil arah Sedati bisa terjebak di atas rel. Beri hijau supaya rel kosong.</dd></div>
+   <div><dt>Bantuan</dt><dd>Peluit mempercepat semua. Rekayasa memaksa arus utara dan selatan lurus terus. <span class="kunci">Q dan E.</span></dd></div>
+  </dl>
+ </section>
+ <section id="hasil" hidden></section>
+</div>
+<script>
+/* Simulasi lalu lintas: murni logika, tanpa DOM. Utara di atas, kendaraan jalan di lajur kiri. */
+const Sim = (() => {
+  const ARMS = ['N', 'E', 'S', 'W'];
+  const U = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
+  const STOP = { N: 59, S: 59, E: 90, W: 90 };
+  const LANE = { N: { R: 16, B: 31, L: 46, A: 61 }, E: { C: 13, M: 29 } };
+  LANE.S = LANE.N; LANE.W = LANE.E;
+  const ROAD = 760;
+  const RAIL = { t1: 246, t2: 276, z0: 230, z1: 292, inStop: 306, outStop: 216 };
+  const MOTO = { A: 1, B: 1, M: 1 };
+  const TYPE = {
+    motor: { len: 16, w: 7, v: 112, a: 95 }, mobil: { len: 30, w: 14, v: 98, a: 62 },
+    angkot: { len: 30, w: 14, v: 88, a: 55 }, pikap: { len: 33, w: 14, v: 90, a: 55 },
+    truk: { len: 54, w: 17, v: 72, a: 32 }, bus: { len: 60, w: 17, v: 78, a: 36 },
+    ambulans: { len: 34, w: 15, v: 120, a: 85 }
+  };
+  const left = h => [h[1], -h[0]];
+
+  /* ---------- jalur di dalam simpang ---------- */
+  function exitLane(k, mv, to) {
+    const ns = to === 'N' || to === 'S';
+    if (mv === 'S') return k;
+    if (ns) return MOTO[k] ? (mv === 'L' ? 'A' : 'B') : (mv === 'L' ? 'L' : 'R');
+    return MOTO[k] ? 'M' : 'C';
+  }
+  const PATH = {};
+  ARMS.forEach((arm, i) => {
+    for (const k in LANE[arm]) for (const mv of 'LSR') {
+      const to = ARMS[(i + { L: 1, S: 2, R: 3 }[mv]) % 4], xl = exitLane(k, mv, to);
+      const u = U[arm], h0 = [-u[0], -u[1]], l0 = left(h0), h1 = U[to], l1 = left(h1);
+      const p0 = [0, 1].map(j => u[j] * STOP[arm] + l0[j] * LANE[arm][k]);
+      const p1 = [0, 1].map(j => h1[j] * STOP[to] + l1[j] * LANE[to][xl]);
+      const d = [p1[0] - p0[0], p1[1] - p0[1]];
+      const a = Math.abs(d[0] * h0[0] + d[1] * h0[1]) * (mv === 'S' ? .33 : .62);
+      const b = Math.abs(d[0] * h1[0] + d[1] * h1[1]) * (mv === 'S' ? .33 : .62);
+      const c0 = [p0[0] + h0[0] * a, p0[1] + h0[1] * a], c1 = [p1[0] - h1[0] * b, p1[1] - h1[1] * b];
+      const pts = [], cum = [0], n = 48;
+      for (let q = 0; q <= n; q++) {
+        const t = q / n, m = 1 - t;
+        pts.push([0, 1].map(j => m * m * m * p0[j] + 3 * m * m * t * c0[j] + 3 * m * t * t * c1[j] + t * t * t * p1[j]));
+        if (q) cum.push(cum[q - 1] + Math.hypot(pts[q][0] - pts[q - 1][0], pts[q][1] - pts[q - 1][1]));
+      }
+      const id = arm + k + mv;
+      PATH[id] = { id, arm, k, mv, to, xl, p0, h0, p1, h1, pts, cum, L: cum[n], moto: !!MOTO[k], clear: {} };
+    }
+  });
+  function pos(p, s) {
+    if (s <= 0) return [p.p0[0] + p.h0[0] * s, p.p0[1] + p.h0[1] * s];
+    if (s >= p.L) return [p.p1[0] + p.h1[0] * (s - p.L), p.p1[1] + p.h1[1] * (s - p.L)];
+    let i = 1; while (p.cum[i] < s) i++;
+    const f = (s - p.cum[i - 1]) / (p.cum[i] - p.cum[i - 1]), a = p.pts[i - 1], b = p.pts[i];
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+  }
+  /* clear[q] = titik terjauh di jalur q yang masih bersinggungan dengan jalur ini */
+  const all = Object.values(PATH);
+  for (const p of all) {
+    const pp = []; for (let s = 0; s <= p.L; s += 4) pp.push(pos(p, s));
+    for (const q of all) {
+      const th = (p.moto ? 4 : 8.5) + (q.moto ? 4 : 8.5); let m = -1;
+      for (let s = 0; s <= q.L; s += 4) { const c = pos(q, s); if (pp.some(o => Math.hypot(o[0] - c[0], o[1] - c[1]) < th)) m = s; }
+      if (p.to === q.to && p.xl === q.xl) m = q.L;
+      p.clear[q.id] = m;
+    }
+  }
+
+  /* ---------- shift ---------- */
+  const SHIFTS = [
+    { id: 'pagi', name: 'Pagi buta', jam: 5.5, dur: 90, target: 75, light: 'pagi', rate: [.34, .4, .2, .2], mix: { motor: 58, mobil: 30, angkot: 8, pikap: 4 }, train: [30, 36], dbl: 0, amb: 0, note: 'Jalan masih longgar, kenali dulu tuasnya' },
+    { id: 'kerja', name: 'Berangkat kerja', jam: 6.75, dur: 110, target: 150, light: 'siang', rate: [.42, .72, .27, .3], mix: { motor: 64, mobil: 26, angkot: 5, pikap: 3, bus: 2 }, train: [27, 34], dbl: .2, amb: 1, note: 'Arus dari Sidoarjo ke Surabaya memuncak' },
+    { id: 'truk', name: 'Truk siang', jam: 12, dur: 120, target: 135, light: 'siang', rate: [.5, .5, .27, .27], mix: { motor: 44, mobil: 24, angkot: 6, pikap: 8, truk: 14, bus: 4 }, train: [26, 33], dbl: .35, amb: 1, note: 'Truk pabrik lambat jalan dan makan tempat' },
+    { id: 'pulang', name: 'Pulang kerja', jam: 16.5, dur: 130, target: 195, light: 'sore', rate: [.8, .5, .33, .32], mix: { motor: 66, mobil: 24, angkot: 4, pikap: 2, truk: 2, bus: 2 }, train: [24, 30], dbl: .5, amb: 2, note: 'Arus dari Surabaya tumpah, kereta sering beruntun' },
+    { id: 'hujan', name: 'Hujan malam', jam: 18.75, dur: 140, target: 185, light: 'malam', rain: 1, grip: .82, rate: [.68, .5, .31, .31], mix: { motor: 58, mobil: 29, angkot: 4, truk: 6, bus: 3 }, train: [23, 29], dbl: .55, amb: 2, note: 'Jalan licin, semua kendaraan lebih lambat' },
+    { id: 'terus', name: 'Tanpa akhir', jam: 5, dur: Infinity, target: 0, light: 'siang', rate: [.42, .46, .24, .24], ramp: .0032, mix: { motor: 60, mobil: 25, angkot: 5, pikap: 3, truk: 4, bus: 3 }, train: [24, 32], dbl: .4, amb: 1, note: 'Arus terus bertambah, seberapa lama Anda tahan?' }
+  ];
+  const MOVES = { N: [.17, .67, .16], S: [.15, .68, .17], E: [.36, .3, .34], W: [.34, .32, .34] }; // kiri, lurus, kanan
+  const TRAINS = ['Penataran', 'Commuter Supas', 'Commuter Jenggala', 'Arjonegoro', 'Dhoho', 'Tumapel'];
+  const T = { V: 270, DEC: 135, DECIDE: 310, LEN: 560 };
+
+  function create(shift, seed) {
+    let r = (seed || 1) >>> 0;
+    const rnd = () => { r = (r + 0x6D2B79F5) | 0; let t = Math.imul(r ^ r >>> 15, 1 | r); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const S = {
+      shift, t: 0, veh: [], inL: {}, outL: {}, light: { N: 'r', E: 'r', S: 'r', W: 'r' }, want: { N: 0, E: 0, S: 0, W: 0 }, yel: { N: 0, E: 0, S: 0, W: 0 },
+      gate: 0, gateWant: 0, trains: [], nextTrain: shift.train[0] * .75, passed: 0, score: 0, anger: 0, peak: 0, lives: 3, heldCount: 0,
+      whistle: 0, whistleCd: 0, ban: 0, banCd: 0, back: { N: [], E: [], S: [], W: [] }, ev: [], over: null, id: 0, ambLeft: shift.amb, nextAmb: 32 + rnd() * 15, ambOk: 0
+    };
+    ARMS.forEach(a => { for (const k in LANE[a]) { S.inL[a + k] = []; S.outL[a + k] = []; } });
+    const emit = (type, d) => S.ev.push(Object.assign({ type }, d));
+
+    /* ---------- kendaraan masuk ---------- */
+    function pick(mix) { let n = 0; for (const k in mix) n += mix[k]; n *= rnd(); for (const k in mix) if ((n -= mix[k]) < 0) return k; return 'mobil'; }
+    function make(arm, type) {
+      const m = MOVES[arm], q = rnd(); let mv = q < m[0] ? 'L' : q < m[0] + m[1] ? 'S' : 'R';
+      const big = type === 'truk' || type === 'bus'; if (big && rnd() < .6) mv = 'S';
+      const t = TYPE[type];
+      return { id: ++S.id, arm, type, mv, len: t.len, w: t.w, v0: t.v * (.92 + rnd() * .16), a: t.a, v: 0, s: 0, wait: 0, head: 0, ok: false, nekat: rnd() < .35, hue: rnd(), jit: type === 'motor' ? (rnd() - .5) * 4 : 0, counted: false, born: S.t };
+    }
+    function laneFor(v) {
+      const mo = v.type === 'motor', ns = v.arm === 'N' || v.arm === 'S';
+      if (!ns) return mo ? 'M' : 'C';
+      if (v.mv === 'L') return mo ? 'A' : 'L'; if (v.mv === 'R') return mo ? 'B' : 'R';
+      const [a, b] = mo ? ['A', 'B'] : ['L', 'R'], la = S.inL[v.arm + a], lb = S.inL[v.arm + b];
+      const len = l => l.reduce((n, o) => n + (o.ok ? 0 : o.len + 6), 0);
+      return len(la) <= len(lb) + rnd() * 12 - 6 ? a : b;
+    }
+    function enter(v, at) {
+      const k = laneFor(v), l = S.inL[v.arm + k], last = l[l.length - 1], s = at === undefined ? -ROAD + v.len : at;
+      if (last && last.s - last.len < s + 10) return false;
+      v.k = k; v.path = PATH[v.arm + k + v.mv]; v.s = s; v.v = at === undefined ? (last ? Math.min(v.v0, Math.max(20, last.v + 15)) : v.v0) : 0;
+      l.push(v); S.veh.push(v); return true;
+    }
+    function spawn(dt) {
+      const ramp = 1 + (shift.ramp || 0) * S.t;
+      ARMS.forEach((a, i) => {
+        if (rnd() < shift.rate[i] * ramp * dt) S.back[a].push(make(a, pick(shift.mix)));
+        const b = S.back[a];
+        for (let j = 0; j < Math.min(3, b.length); j++) if (enter(b[j])) { b.splice(j, 1); break; }
+        for (const v of b) v.wait += dt * .5;
+      });
+      if (S.t > S.nextAmb && (S.ambLeft > 0 || shift.dur === Infinity)) {
+        const a = ARMS[Math.floor(rnd() * 4)], v = make(a, 'ambulans');
+        if (enter(v, -430)) { v.v = 40; S.ambLeft--; S.nextAmb = S.t + 42 + rnd() * 20; v.limit = 32; emit('amb', { arm: a }); }
+        else S.nextAmb = S.t + 1.5;
+      }
+    }
+
+    /* ---------- lampu ---------- */
+    const cross = a => a === 'N' || a === 'S' ? ['E', 'W'] : ['N', 'S'];
+    S.tap = a => {
+      if (S.want[a]) { S.want[a] = 0; } else { S.want[a] = 1; cross(a).forEach(b => S.want[b] = 0); }
+      emit('click');
+    };
+    S.setGreen = (list) => ARMS.forEach(a => S.want[a] = list.includes(a) ? 1 : 0);
+    function lights(dt) {
+      for (const a of ARMS) {
+        if (S.light[a] === 'g' && !S.want[a]) { S.light[a] = 'y'; S.yel[a] = 1.1; }
+        else if (S.light[a] === 'y' && (S.yel[a] -= dt) <= 0) S.light[a] = 'r';
+        else if (S.light[a] === 'r' && S.want[a] && cross(a).every(b => S.light[b] === 'r')) S.light[a] = 'g';
+      }
+    }
+
+    /* ---------- palang dan kereta ---------- */
+    S.locked = () => S.trains.some(t => t.go && !t.clear);
+    S.toggleGate = () => {
+      if (S.gateWant && S.locked()) { emit('locked'); return false; }
+      S.gateWant = S.gateWant ? 0 : 1; emit('gate', { close: S.gateWant }); return true;
+    };
+    S.onRail = () => {
+      const o = [];
+      for (const k of ['C', 'M']) {
+        for (const v of S.inL['E' + k]) { const x = STOP.E - v.s; if (x < RAIL.z1 && x + v.len > RAIL.z0) o.push(v); }
+        for (const v of S.outL['E' + k]) { const x = STOP.E + v.s - v.path.L; if (x > RAIL.z0 && x - v.len < RAIL.z1) o.push(v); }
+      }
+      return o;
+    };
+    function addTrain(dir, delay) {
+      S.trains.push({ dir, x: dir > 0 ? RAIL.t2 : RAIL.t1, d: T.V * (15 + (delay || 0)), v: T.V, len: T.LEN, go: false, held: false, clear: false, name: TRAINS[Math.floor(rnd() * TRAINS.length)], hail: false });
+    }
+    function rail(dt) {
+      S.gate += Math.max(-dt / 1.1, Math.min(dt / 1.4, S.gateWant - S.gate));
+      if ((S.nextTrain -= dt) <= 0) {
+        const dir = rnd() < .5 ? 1 : -1; addTrain(dir, 0);
+        if (rnd() < shift.dbl) addTrain(-dir, 4.5 + rnd() * 4);
+        S.nextTrain = shift.train[0] + rnd() * (shift.train[1] - shift.train[0]);
+      }
+      const safe = S.gate > .95 && S.gateWant && !S.onRail().length;
+      for (const t of S.trains) { // d = jarak hidung kereta ke tepi jalan, negatif berarti sudah lewat
+        if (!t.hail && t.d < T.V * 14) { t.hail = true; emit('train', { name: t.name, dir: t.dir }); }
+        if (!t.go) {
+          if (safe && t.d < T.DECIDE + 40) { t.go = true; if (!t.held) { S.score += 100; emit('trainok'); } }
+          else if (t.d <= T.DECIDE) {
+            t.v = Math.max(0, t.v - T.DEC * dt);
+            if (!t.held) { t.held = true; S.lives--; S.heldCount++; S.anger += 8; emit('held', { lives: S.lives, open: !S.gateWant }); }
+          }
+        } else t.v = Math.min(T.V, t.v + 90 * dt);
+        t.d -= t.v * dt;
+        if (!t.clear && t.d < -(74 + t.len + 26)) { t.clear = true; emit('trainclear'); }
+      }
+      S.trains = S.trains.filter(t => t.d > -(t.len + 1100));
+    }
+
+    /* ---------- izin masuk simpang ---------- */
+    function exitRoom(v) {
+      const p = v.path, l = S.outL[p.to + p.xl]; let lim = Infinity, from = 0;
+      if (p.to === 'E' && S.gateWant) lim = RAIL.outStop - STOP.E;
+      for (let i = l.length - 1; i >= 0; i--) { const o = l[i], e = o.s - o.path.L; if (e > lim) { from = i + 1; break; } if (e > 0 && o.v < 14) { lim = e - o.len; from = i + 1; break; } }
+      if (lim === Infinity) return true;
+      let used = 0; for (let i = from; i < l.length; i++) used += l[i].len + 6;
+      return lim - used > v.len + 6;
+    }
+    function grants(dt) {
+      const box = S.veh.filter(v => v.ok && v.s - v.len < v.path.L), heads = [];
+      for (const a of ARMS) {
+        for (const k in LANE[a]) {
+          const v = S.inL[a + k].find(o => !o.ok); if (!v) continue;
+          if (-v.s > v.v * v.v / 150 + 14) continue;
+          if (S.light[a] !== 'g') { v.head = 0; continue; }
+          if (v.v < 8) v.head += dt; heads.push(v);
+        }
+      }
+      heads.sort((a, b) => (b.head + (b.mv !== 'R' ? 3 : 0)) - (a.head + (a.mv !== 'R' ? 3 : 0)));
+      const claim = [];
+      for (const v of heads) {
+        if (!exitRoom(v)) { v.full = true; continue; } v.full = false;
+        const hit = o => !(o.arm === v.arm && o.k === v.k) && v.path.clear[o.path.id] >= 0;
+        if (claim.some(hit)) continue;
+        if (box.some(o => hit(o) && o.s - o.len < v.path.clear[o.path.id])) { if (v.head > 4) claim.push(v); continue; }
+        v.ok = true; box.push(v); S.outL[v.path.to + v.path.xl].push(v);
+      }
+    }
+
+    /* ---------- gerak ---------- */
+    const B = 125;
+    function move(dt) {
+      const boost = S.whistle > 0 ? 1.7 : 1, tau = S.whistle > 0 ? .22 : .42, grip = shift.grip || 1;
+      const safeV = (g, vl) => g <= 0 ? 0 : -B * tau + Math.sqrt(B * B * tau * tau + vl * vl + 2 * B * g);
+      const step = (v, prevIn, prevOut) => {
+        const p = v.path; let lim = v.v0 * grip * (v.s > 0 && v.s < p.L && v.mv !== 'S' ? .66 : 1), wall = Infinity;
+        const obst = (g, vl) => { lim = Math.min(lim, safeV(g, vl)); wall = Math.min(wall, g + 2.5); };
+        const gapMin = v.type === 'motor' ? 3 : 5;
+        if (prevIn && (prevIn.path === p || prevIn.s - prevIn.len < p.clear[prevIn.path.id])) obst(prevIn.s - prevIn.len - v.s - gapMin, prevIn.v);
+        if (prevOut) obst((prevOut.s - prevOut.path.L) - prevOut.len - (v.s - p.L) - gapMin, prevOut.v);
+        if (!v.ok) obst(-v.s - 1, 0);
+        if (v.arm === 'E' && !(v.s > 0)) {
+          const st = STOP.E - RAIL.inStop, g = st - v.s;
+          if (g > -4) {
+            let stop = S.gateWant;
+            if (!stop && !v.nekat && prevIn && prevIn.s < 40) { const free = prevIn.s - prevIn.len - 5; stop = free < STOP.E - RAIL.z0 + v.len + 4 && prevIn.v < 38; }
+            if (stop && !(S.gateWant && S.gate < .5 && g < v.v * v.v / 260)) obst(g, 0);
+          }
+          if (v.s > STOP.E - RAIL.z1 - 6 && v.s - v.len < STOP.E - RAIL.z0) lim = Math.min(lim, 62);
+        }
+        if (v.ok && p.to === 'E') {
+          const e = v.s - p.L, g = RAIL.outStop - STOP.E - e;
+          if (S.gateWant && g > -4 && !(S.gate < .5 && g < v.v * v.v / 260)) obst(g, 0);
+          if (e > RAIL.z0 - STOP.E - 6 && e - v.len < RAIL.z1 - STOP.E) lim = Math.min(lim, 62);
+        }
+        lim = Math.max(0, lim);
+        v.v = v.v < lim ? Math.min(lim, v.v + v.a * grip * boost * dt) : Math.max(lim, v.v - 420 * dt);
+        v.s += Math.max(0, Math.min(v.v * dt, wall));
+        if (v.v < 7) v.wait += dt; else v.wait = Math.max(0, v.wait - dt * .6);
+      };
+      for (const v of S.veh) { v.pi = null; v.po = null; }
+      for (const k in S.inL) S.inL[k].forEach((v, i, l) => v.pi = l[i - 1]);
+      for (const k in S.outL) S.outL[k].forEach((v, i, l) => v.po = l[i - 1]);
+      for (const v of S.veh) step(v, v.pi, v.po);
+      for (const k in S.inL) S.inL[k] = S.inL[k].filter(v => v.s - v.len < v.path.L);
+      for (const v of S.veh) {
+        const e = v.s - v.path.L;
+        if (!v.counted && e - v.len > (v.path.to === 'E' ? RAIL.z1 - STOP.E : 40)) {
+          v.counted = true; S.passed++; S.score += v.type === 'truk' || v.type === 'bus' ? 20 : 10;
+          if (v.type === 'ambulans') { const ok = !v.late; if (ok) { S.score += 200; S.ambOk++; S.anger = Math.max(0, S.anger - 6); } emit('ambdone', { ok }); }
+        }
+        if (v.type === 'ambulans' && !v.counted && !v.late && S.t - v.born > v.limit) { v.late = true; S.anger += 10; emit('amblate'); }
+      }
+      if (S.veh.some(v => v.s - v.path.L - v.len > ROAD)) {
+        const gone = v => v.s - v.path.L - v.len > ROAD;
+        for (const k in S.outL) S.outL[k] = S.outL[k].filter(v => !gone(v)); S.veh = S.veh.filter(v => !gone(v));
+      }
+    }
+
+    /* ---------- alat polisi ---------- */
+    S.useWhistle = () => { if (S.whistleCd > 0) return false; S.whistle = 8; S.whistleCd = 32; S.anger = Math.max(0, S.anger - 5); emit('whistle'); return true; };
+    S.useBan = () => { if (S.banCd > 0) return false; S.ban = 20; S.banCd = 45; emit('ban'); return true; };
+    function tools(dt) {
+      S.whistle = Math.max(0, S.whistle - dt); S.whistleCd = Math.max(0, S.whistleCd - dt); S.ban = Math.max(0, S.ban - dt); S.banCd = Math.max(0, S.banCd - dt);
+      if (S.ban > 0) for (const v of S.veh) if (!v.ok && v.mv === 'R' && (v.arm === 'N' || v.arm === 'S')) { v.mv = 'S'; v.path = PATH[v.arm + v.k + 'S']; }
+    }
+    function mood(dt) {
+      let p = 0; const n = v => Math.min(1.4, Math.max(0, (v.wait - 13) / 18)) * (v.type === 'motor' ? .7 : 1.1);
+      for (const v of S.veh) p += n(v); for (const a of ARMS) for (const v of S.back[a]) p += n(v);
+      S.press = p; S.anger = Math.max(0, S.anger + (p * .2 - 1.5) * dt); S.peak = Math.max(S.peak, S.anger);
+    }
+    S.queue = a => { let n = S.back[a].length; for (const k in LANE[a]) for (const v of S.inL[a + k]) if (!v.ok && v.v < 20) n++; return n; };
+    S.step = dt => {
+      if (S.over) return; S.t += dt;
+      spawn(dt); lights(dt); rail(dt); tools(dt); grants(dt); move(dt); mood(dt);
+      if (S.lives <= 0) S.over = { win: false, why: 'kereta' };
+      else if (S.anger >= 100) { S.anger = 100; S.over = { win: false, why: 'emosi' }; }
+      else if (S.t >= shift.dur) S.over = S.passed >= shift.target ? { win: true, stars: 1 + (S.heldCount === 0) + (S.peak < 60) } : { win: false, why: 'target' };
+    };
+    /* isi jalan sejak awal supaya langsung ada kerjaan */
+    ARMS.forEach((a, i) => { for (let j = 0, n = Math.round(shift.rate[i] * 14); j < n; j++) { const v = make(a, pick(shift.mix)); if (v.type === 'ambulans') continue; const l = S.inL[a + laneFor(v)], q = l[l.length - 1]; enter(v, q ? q.s - q.len - 12 - rnd() * 30 : -6 - rnd() * 60); } });
+    /* ---------- pemain otomatis untuk layar judul dan uji keseimbangan ---------- */
+    let hold = 0;
+    S.bot = dt => {
+      hold -= dt; const near = S.trains.filter(t => !t.clear), eta = near.length ? Math.min(...near.map(t => t.d / T.V)) : 99;
+      if (eta < 6.5 && !S.gateWant) S.toggleGate(); if (eta > 8 && S.gateWant && !S.locked()) S.toggleGate();
+      const q = a => { let n = 0; for (const k in LANE[a]) for (const v of S.inL[a + k]) if (!v.ok && v.s > -330) n += 1 + v.wait * .12 + (v.type === 'ambulans' ? 25 : 0); return n; };
+      const ns = q('N') + q('S'), ew = q('E') + q('W'), cur = S.want.N ? 'ns' : 'ew', best = ns >= ew ? 'ns' : 'ew';
+      const urgent = eta < 8 && S.onRail().some(v => v.arm === 'E');
+      if (urgent && cur !== 'ew') { S.setGreen(['E', 'W']); hold = 4; }
+      else if (hold <= 0 && (best !== cur || !(S.want.N || S.want.E))) { S.setGreen(best === 'ns' ? ['N', 'S'] : ['E', 'W']); hold = 8; }
+    };
+    return S;
+  }
+  return { create, SHIFTS, PATH, pos, ARMS, STOP, LANE, RAIL, TYPE, ROAD, T };
+})();
+
+</script>
+<script>
+{
+const $ = i => document.getElementById(i), cv = $('c'), g = cv.getContext('2d'), TAU = Math.PI * 2;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const BIN = on => `<svg class="${on ? 'on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.600 7 .8-5.200 4.800 1.500 7L12 17.600 5.700 21.200l1.500-7L2 9.400l7-.8z"/></svg>`;
+let S, mode = 'menu', cur = null, bg = null, W = 0, H = 0, dpr = 1, K = 1, ox = 0, oy = 0, clock = 0;
+
+/* ---------- simpanan ---------- */
+let save = { star: {}, best: 0, mute: false };
+try { save = Object.assign(save, JSON.parse(localStorage.getItem('gedangan') || '{}')); } catch (e) { }
+const store = () => { try { localStorage.setItem('gedangan', JSON.stringify(save)); } catch (e) { } };
+
+/* ---------- suara ---------- */
+let ac = null, noiseBuf = null;
+function audio() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)(); ac.out = ac.createGain(); ac.out.gain.value = save.mute ? 0 : .5; ac.out.connect(ac.destination);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  } catch (e) { ac = null; }
+}
+function tone(f, dur, o = {}) {
+  if (!ac || save.mute) return; const t = ac.currentTime + (o.at || 0), a = ac.createOscillator(), v = ac.createGain();
+  a.type = o.type || 'square'; a.frequency.setValueAtTime(f, t); if (o.to) a.frequency.linearRampToValueAtTime(o.to, t + dur);
+  v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(o.vol || .1, t + .015); v.gain.setValueAtTime(o.vol || .1, t + dur * .7); v.gain.linearRampToValueAtTime(0, t + dur);
+  a.connect(v).connect(ac.out); a.start(t); a.stop(t + dur + .02);
+}
+function rumble(dur, freq, vol) {
+  if (!ac || save.mute) return; const n = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain(), t = ac.currentTime; n.buffer = noiseBuf; n.loop = true; f.type = 'lowpass'; f.frequency.value = freq;
+  v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + dur * .25); v.gain.linearRampToValueAtTime(0, t + dur); n.connect(f).connect(v).connect(ac.out); n.start(t); n.stop(t + dur);
+}
+const sfx = {
+  click: () => tone(620, .05, { vol: .06 }), bell: i => tone(i ? 740 : 988, .22, { type: 'triangle', vol: .16 }),
+  horn: () => { const f = 330 + Math.random() * 190; tone(f, .16, { vol: .035 }); tone(f * 1.26, .16, { vol: .03 }); if (Math.random() < .5) tone(f, .22, { vol: .035, at: .22 }); },
+  train: () => { [311, 370, 466].forEach(f => tone(f, .9, { type: 'sawtooth', vol: .05 })); rumble(3.4, 260, .5); },
+  whistle: () => { for (let i = 0; i < 5; i++) tone(2300 + (i % 2) * 260, .09, { vol: .06, at: i * .08 }); tone(2450, .4, { vol: .06, at: .42 }); },
+  good: () => { tone(660, .12, { type: 'triangle', vol: .13 }); tone(990, .2, { type: 'triangle', vol: .13, at: .11 }); },
+  bad: () => { tone(220, .5, { type: 'sawtooth', vol: .1, to: 110 }); rumble(1.2, 900, .3); },
+  siren: () => { tone(700, .4, { type: 'triangle', vol: .06, to: 980 }); tone(980, .4, { type: 'triangle', vol: .06, to: 700, at: .4 }); },
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .25, { type: 'triangle', vol: .14, at: i * .13 }))
+};
+
+/* ---------- papan lampu ---------- */
+const ARAH = { N: ['Surabaya', 142, -98], E: ['Sedati', 156, 92], S: ['Sidoarjo', -144, 98], W: ['Sukodono', -152, -92] };
+$('lampu').innerHTML = Sim.ARMS.map(a => `<button class="arm" id="arm${a}" data-l="r"><i><span></span><span></span><span></span></i><strong>${ARAH[a][0]}<em>0</em></strong></button>`).join('');
+Sim.ARMS.forEach(a => $('arm' + a).addEventListener('click', () => { if (mode === 'main') { audio(); S.tap(a); } }));
+
+/* ---------- ukuran layar ---------- */
+function resize() {
+  W = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr;
+  const top = mode === 'menu' ? 0 : $('hud').offsetHeight || 66, bot = H < 480 ? 56 : 84;
+  K = Math.max(.5, Math.min(W / 590, (H - top - bot) / 480, 1.7)); ox = W / 2 - 46 * K; oy = top + (H - top - bot) / 2;
+  if (W < 620) oy = top + (H - top - bot) * .5;
+  for (const a in ARAH) { const e = $('arm' + a), w = e.offsetWidth || 110, h = e.offsetHeight || 66; e.style.transform = `translate(${Math.max(4, Math.min(W - w - 4, ox + ARAH[a][1] * K - w / 2))}px,${oy + ARAH[a][2] * K - h / 2}px)`; }
+  $('kereta').style.top = top + 10 + 'px'; $('pesan').style.bottom = bot + 8 + 'px'; paint(); if (S) draw();
+}
+
+/* ---------- latar ---------- */
+const rngOf = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
+const TINT = { pagi: '#c9d3ff', siang: '#ffffff', sore: '#ffc793', malam: '#6472ae' };
+function paint() {
+  bg = bg || document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height; const b = bg.getContext('2d'), R = rngOf(4217);
+  b.setTransform(dpr * K, 0, 0, dpr * K, dpr * ox, dpr * oy);
+  const rc = (x, y, w, h, c) => { b.fillStyle = c; b.fillRect(x, y, w, h); }, X = 1300;
+  rc(-X, -X, 2 * X, 2 * X, '#a3a878');
+  for (let i = 0; i < 260; i++) { b.fillStyle = i % 2 ? '#98a06d' : '#b1b387'; b.beginPath(); b.ellipse((R() - .5) * 2000, (R() - .5) * 2000, 20 + R() * 46, 12 + R() * 26, R() * 3, 0, TAU); b.fill(); }
+  /* trotoar dan aspal */
+  rc(-86, -X, 172, 2 * X, '#c9c2b2'); rc(-X, -52, 2 * X, 104, '#c9c2b2');
+  for (let y = -X; y < X; y += 16) { rc(-84, y, 12, 8, '#d9b45c'); rc(72, y, 12, 8, '#d9b45c'); }
+  /* rel */
+  rc(224, -X, 74, 2 * X, '#8d8478'); for (let i = 0; i < 2600; i++) { b.fillStyle = ['#7b7268', '#a39a8c', '#6c645b'][i % 3]; b.fillRect(224 + R() * 74, (R() - .5) * 1800, 1.8, 1.8); }
+  for (const x of [Sim.RAIL.t1, Sim.RAIL.t2]) { for (let y = -X; y < X; y += 10) rc(x - 12, y, 24, 5, '#5c4a3b'); }
+  const as = '#4d5154'; rc(-68, -X, 136, 2 * X, as); rc(-X, -37, 2 * X, 74, as);
+  for (const [sx, sy, ax, ay] of [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([p, q]) => [p, q, p * 68, q * 37])) { b.fillStyle = as; b.beginPath(); b.moveTo(ax, ay + sy * 20); b.quadraticCurveTo(ax, ay, ax + sx * 20, ay); b.lineTo(ax, ay); b.fill(); }
+  for (let i = 0; i < 900; i++) { b.fillStyle = i % 2 ? '#484c4f' : '#54585b'; const v = R() < .6; b.fillRect(v ? (R() - .5) * 134 : (R() - .5) * 1800, v ? (R() - .5) * 1800 : (R() - .5) * 72, 3, 2); }
+  for (const x of [Sim.RAIL.t1, Sim.RAIL.t2]) { rc(x - 13, -37, 26, 74, '#3f4346'); for (const d of [-8, 6.500]) { rc(x + d, -X, 2, 2 * X, '#d5d9da'); rc(x + d + 2, -X, 1, 2 * X, '#3a3a38'); } }
+  /* marka */
+  const w = '#f0efe8', y0 = '#f4c430';
+  for (const s of [-1, 1]) {
+    for (const x of [23.5, 38.5, 53.5]) for (let y = 78; y < X; y += 26) { if (x !== 38.5) continue; rc(x - .8, s > 0 ? y : -y - 13, 1.6, 13, w); rc(-x - .8, s > 0 ? y : -y - 13, 1.6, 13, w); }
+    for (const x of [53.5]) for (let y = 62; y < X; y += 11) { rc(x - .4, s > 0 ? y : -y - 5, .9, 5, '#cfd2cf'); rc(-x - .4, s > 0 ? y : -y - 5, .9, 5, '#cfd2cf'); }
+    rc(-5, s > 0 ? 60 : -X, 10, X - 60, '#c9c2b2'); for (let y = 64; y < X; y += 34) { b.fillStyle = '#5d8a45'; b.beginPath(); b.arc(0, s * y, 5, 0, TAU); b.fill(); }
+    rc(-.8, 0, 0, 0, w); rc(s > 0 ? 92 : -X, -.8, X - 92, 1.6, w); for (let x = 96; x < X; x += 11) rc(s > 0 ? x : -x, s * 22, 5, .9, '#cfd2cf');
+    /* garis henti dan zebra */
+    rc(s < 0 ? 6 : -67, s * 58 - 1.5, 61, 3, w); rc(s * 89 - 1.5, s > 0 ? 2 : -36, 3, 34, w);
+    for (let x = -64; x < 62; x += 9) rc(x, s * 48 - 6, 5, 12, w); for (let y = -34; y < 32; y += 8) rc(s * 78 - 6, y, 12, 4.500, w);
+  }
+  b.save(); b.beginPath(); b.rect(-60, -32, 120, 64); b.clip(); b.strokeStyle = y0; b.globalAlpha = .75; b.lineWidth = 1.3; b.strokeRect(-59.300, -31.300, 118.600, 62.600); b.beginPath(); for (let i = -120; i < 120; i += 20) { b.moveTo(i - 32, -32); b.lineTo(i + 32, 32); b.moveTo(i + 32, -32); b.lineTo(i - 32, 32); } b.stroke(); b.restore();
+  rc(Sim.RAIL.inStop + 1, 2, 2.500, 34, w); rc(Sim.RAIL.outStop - 3, -36, 2.500, 34, w);
+  /* bangunan */
+  const shade = (x, y, w, h) => rc(x + 6, y + 7, w, h, '#0004');
+  const roof = (x, y, w, h, c, name) => {
+    shade(x, y, w, h); const hor = w >= h; rc(x, y, w, h, c[0]); if (hor) rc(x, y + h / 2, w, h / 2, c[1]); else rc(x + w / 2, y, w / 2, h, c[1]);
+    b.strokeStyle = '#0002'; b.lineWidth = .8; b.beginPath(); if (hor) for (let i = x + 5; i < x + w; i += 5) { b.moveTo(i, y); b.lineTo(i, y + h); } else for (let i = y + 5; i < y + h; i += 5) { b.moveTo(x, i); b.lineTo(x + w, i); } b.stroke();
+    if (hor) rc(x, y + h / 2 - 1.200, w, 2.400, c[2]); else rc(x + w / 2 - 1.200, y, 2.400, h, c[2]); if (name) tag(x + w / 2, y + h / 2, name);
+  };
+  const flat = (x, y, w, h, c, name) => { shade(x, y, w, h); rc(x, y, w, h, c); rc(x + 3, y + 3, w - 6, h - 6, '#e4dfd3'); rc(x + 3, y + 3, w - 6, 3, '#0002'); rc(x + 3, y + 3, 3, h - 6, '#0002'); b.fillStyle = '#e88a28'; b.beginPath(); b.arc(x + w - 12, y + 13, 5, 0, TAU); b.fill(); b.fillStyle = '#c56b14'; b.beginPath(); b.arc(x + w - 12, y + 13, 2, 0, TAU); b.fill(); rc(x + 9, y + h - 13, 9, 7, '#b8bdbc'); if (name) tag(x + w / 2, y + h / 2, name); };
+  const tag = (x, y, t) => { b.font = '700 9px Overpass,sans-serif'; const n = b.measureText(t).width + 10; b.fillStyle = '#fff'; b.fillRect(x - n / 2, y - 7, n, 14); b.fillStyle = '#10251d'; b.textAlign = 'center'; b.textBaseline = 'middle'; b.fillText(t, x, y + 1); };
+  const tree = (x, y, r) => { b.fillStyle = '#0004'; b.beginPath(); b.arc(x + 4, y + 5, r, 0, TAU); b.fill(); for (const [dx, dy, q, c] of [[0, 0, 1, '#3f6b34'], [-.25, -.25, .7, '#548543'], [-.35, -.4, .35, '#74a457']]) { b.fillStyle = c; b.beginPath(); for (let i = 0; i <= 14; i++) { const a = i / 14 * TAU, k = r * q * (i % 2 ? 1 : .86); b.lineTo(x + dx * r + Math.cos(a) * k, y + dy * r + Math.sin(a) * k); } b.fill(); } };
+  const awn = (x, y, w, h, c) => { const hor = w > h; for (let i = 0; i < (hor ? w : h); i += 6) hor ? rc(x + i, y, Math.min(6, w - i), h, i / 6 % 2 ? '#fff' : c) : rc(x, y + i, w, Math.min(6, h - i), i / 6 % 2 ? '#fff' : c); };
+  const GEN = [['#c4603a', '#a54b2c', '#7f3820'], ['#b8543a', '#97422d', '#722f20'], ['#cf7a4a', '#b16238', '#8a4a29'], ['#6f8794', '#597180', '#435863']], RU = ['#7a9e9f', '#c98f4e', '#9a8fb0', '#b9ae97', '#ba6457'], AW = ['#d8412f', '#1f7a56', '#2b62a8', '#e0a21b'];
+  const NAME = { 0: 'Warung kopi', 1: 'Pasar', 2: 'Bengkel', 3: 'Soto ayam', 4: 'Toko bangunan', 5: 'Fotokopi', 6: 'Pulsa', 7: 'Apotek', 8: 'Tambal ban', 9: 'Penjahit', 10: 'Nasi bebek', 11: 'Toko besi' }; let nm = 0;
+  const blok = (x, y, w, h, side) => { const n = NAME[nm++ % 14]; R() < .5 ? roof(x, y, w, h, GEN[Math.floor(R() * 4)], n) : flat(x, y, w, h, RU[Math.floor(R() * 5)], n); const c = AW[Math.floor(R() * 4)]; if (side === 'r') awn(x + w, y + 3, 7, h - 6, c); if (side === 'l') awn(x - 7, y + 3, 7, h - 6, c); if (side === 'd') awn(x + 3, y + h, w - 6, 7, c); if (side === 'u') awn(x + 3, y - 7, w - 6, 7, c); };
+  for (const s of [-1, 1]) {
+    /* deret ruko sepanjang Jl. A. Yani */
+    for (let y = s > 0 ? 66 : -66; Math.abs(y) < 900;) { const h = 48 + R() * 40, d = 62 + R() * 22; blok(-96 - d, s > 0 ? y : y - h, d, h, 'r'); y += s * (h + 5 + R() * 9); }
+    for (let y = s > 0 ? 66 : -66; Math.abs(y) < 900;) { const h = 46 + R() * 40, d = 60 + R() * 18; blok(96, s > 0 ? y : y - h, d, h, 'l'); y += s * (h + 5 + R() * 9); }
+    for (let y = 80; y < 900; y += 34 + R() * 26) tree(196 + R() * 12, s * y, 9 + R() * 5);
+    /* deret sepanjang jalan ke barat dan timur */
+    for (let x = -190; x > -900;) { const w = 50 + R() * 42, h = 44 + R() * 24; blok(x - w, s > 0 ? 62 : -62 - h, w, h, s > 0 ? 'u' : 'd'); x -= w + 5 + R() * 12; }
+    for (let x = 326; x < 950;) { const w = 50 + R() * 42, h = 44 + R() * 24; if (!(s < 0 && x < 380)) blok(x, s > 0 ? 62 : -62 - h, w, h, s > 0 ? 'u' : 'd'); x += w + 5 + R() * 12; }
+    /* kampung di belakang */
+    for (let x = -210; x > -900; x -= 62) for (let y = 150; y < 800; y += 58) R() < .72 ? roof(x - 46 + R() * 8, s > 0 ? y : -y - 40, 40 + R() * 10, 34 + R() * 10, GEN[Math.floor(R() * 4)]) : tree(x - 20, s * (y + 20), 11 + R() * 9);
+    for (let x = 372; x < 950; x += 62) for (let y = 150; y < 800; y += 58) R() < .72 ? roof(x + R() * 8, s > 0 ? y : -y - 40, 40 + R() * 10, 34 + R() * 10, GEN[Math.floor(R() * 4)]) : tree(x + 20, s * (y + 20), 11 + R() * 9);
+  }
+  /* stasiun di utara perlintasan */
+  rc(300, -330, 15, 240, '#d9d3c4'); rc(300, -330, 2.500, 240, y0); roof(317, -250, 46, 150, ['#2f6f8f', '#255a75', '#e9eef0']); b.save(); b.translate(340, -175); b.rotate(Math.PI / 2); tag(0, 0, 'Stasiun Gedangan'); b.restore();
+  roof(302, -300, 11, 180, ['#8fa4ae', '#778d98', '#5d727d']);
+  /* pos jaga dan lampu jalan */
+  shade(203, 44, 15, 16); rc(203, 44, 15, 16, '#f4c430'); rc(205, 46, 11, 12, '#fff3c0');
+}
+
+/* ---------- gambar kendaraan ---------- */
+const cache = {}, CAR = ['#f4f4f2', '#d9dcdd', '#24282b', '#9ba3a8', '#a8242a', '#274b7d', '#6d5b49', '#e8e2d2'], HEL = ['#e23b2e', '#ffffff', '#1f6fd0', '#f4c430', '#26292c', '#e87fb0', '#36a06a'], BAJU = ['#2f7d4f', '#294b8a', '#8b2f2f', '#4a4a4a', '#d98c2b', '#6f4c8c', '#d6d2c4'];
+function sprite(v) {
+  const i = Math.floor(v.hue * 56), key = v.type + (v.type === 'motor' ? i : i % 8); if (cache[key]) return cache[key];
+  const q = 4, L = v.len, w = v.w, c = document.createElement('canvas'); c.width = (L + 8) * q; c.height = (w + 8) * q; const b = c.getContext('2d'); b.scale(q, q); b.translate(4, 4);
+  const box = (x, y, a, h, r, f) => { b.fillStyle = f; b.beginPath(); b.roundRect(x, y, a, h, r); b.fill(); };
+  if (v.type === 'motor') {
+    const m = w / 2, h = HEL[i % 7], j = BAJU[(i >> 1) % 7]; box(0, m - 1.100, 4, 2.200, 1, '#15181a'); box(L - 4, m - 1.100, 4, 2.200, 1, '#15181a'); box(2, m - 1.700, L - 5, 3.400, 1.600, ['#b32020', '#20242a', '#1f4f9c', '#d9d9d9'][i % 4]); box(L - 5.500, .2, 1.300, w - .4, .6, '#2b2f31');
+    if (i % 5 === 0) { box(1.500, 1, 4.500, w - 2, 1.800, BAJU[(i + 3) % 7]); b.fillStyle = HEL[(i + 2) % 7]; b.beginPath(); b.arc(4.200, m, 2.200, 0, TAU); b.fill(); } else if (i % 9 === 4) box(.5, .3, 5, w - .6, 1, '#1f9d55');
+    box(5.500, .7, 4.500, w - 1.400, 2, j); box(8.500, .5, 3.500, 1.400, .7, j); box(8.500, w - 1.900, 3.500, 1.400, .7, j); b.fillStyle = h; b.beginPath(); b.arc(8.300, m, 2.500, 0, TAU); b.fill(); b.fillStyle = '#fff7'; b.beginPath(); b.arc(7.700, m - .8, .9, 0, TAU); b.fill();
+  } else {
+    const col = { mobil: CAR[i % 8], angkot: '#f0b41c', pikap: ['#e9e9e4', '#39424a', '#27568c', '#a13a2d'][i % 4], truk: ['#c9482f', '#2b67a8', '#e2b02a', '#3d7f55'][i % 4], bus: '#2374bb', ambulans: '#ffffff' }[v.type];
+    for (const x of [L * .16, L * .74]) { box(x, -.8, 4.500, 1.800, .6, '#17191b'); box(x, w - 1, 4.500, 1.800, .6, '#17191b'); }
+    if (v.type === 'truk') {
+      box(0, .3, L - 15, w - .6, 1, '#6b5b45'); box(1.500, 1.800, L - 18, w - 3.600, .6, i % 2 ? '#3f6d8f' : '#a08a62'); b.strokeStyle = '#0003'; b.lineWidth = .8; for (let x = 6; x < L - 18; x += 6) { b.beginPath(); b.moveTo(x, 1.800); b.lineTo(x, w - 1.800); b.stroke(); }
+      box(L - 14, 0, 14, w, 2.200, col); box(L - 5.500, 1.500, 3.400, w - 3, 1, '#1d2b33'); box(L - 12.500, 2.500, 6, w - 5, 1, '#ffffff33');
+    } else if (v.type === 'bus') {
+      box(0, 0, L, w, 2.500, col); box(L - 4.500, 1.200, 3, w - 2.400, 1, '#16242d'); box(2, 1.600, L - 9, 1.200, .4, '#fff'); box(2, w - 2.800, L - 9, 1.200, .4, '#fff'); box(12, 4, 12, w - 8, 1.200, '#dfe7ec'); box(32, 4, 12, w - 8, 1.200, '#dfe7ec');
+    } else {
+      box(0, 0, L, w, v.type === 'mobil' ? 4 : 2.600, col); box(L * .1, .8, L * .8, 1, .5, '#ffffff44'); const pk = v.type === 'pikap';
+      if (pk) { box(1.500, 1.300, L * .48, w - 2.600, .8, '#3a3530'); if (i % 2) for (let n = 0; n < 5; n++) box(2.500 + (n % 3) * 4.500, n > 2 ? 7 : 2.500, 4, 4, 1.500, ['#5c9a3d', '#c4622c', '#d6b23b'][n % 3]); }
+      box(L * .64, 1.500, 4.500, w - 3, 1.500, '#1c2a32'); if (!pk) { box(L * .1, 1.900, 2.800, w - 3.800, 1.200, '#1c2a32'); box(L * .22, 1.200, L * .4, w - 2.400, 1.800, col); box(L * .24, 2, L * .36, 3, 1, '#ffffff30'); }
+      if (v.type === 'angkot') box(L * .26, 4.500, 9, w - 9, .6, '#17442f');
+      if (v.type === 'ambulans') { box(6, w / 2 - 1.200, 9, 2.400, .3, '#d8261c'); box(9.300, w / 2 - 4.500, 2.400, 9, .3, '#d8261c'); }
+    }
+    box(L - 1.600, 1.200, 1.600, 2.600, .5, '#fff4c4'); box(L - 1.600, w - 3.800, 1.600, 2.600, .5, '#fff4c4'); box(0, 1, 1.300, 2.600, .4, '#c8201a'); box(0, w - 3.600, 1.300, 2.600, .4, '#c8201a');
+  }
+  return cache[key] = c;
+}
+let beam = null, lamp = null;
+function glows() {
+  beam = document.createElement('canvas'); beam.width = 150; beam.height = 90; let b = beam.getContext('2d'), q = b.createRadialGradient(0, 45, 4, 0, 45, 145); q.addColorStop(0, 'rgba(255,236,180,.6)'); q.addColorStop(1, 'rgba(255,236,180,0)'); b.fillStyle = q; b.beginPath(); b.moveTo(0, 38); b.lineTo(150, 5); b.lineTo(150, 85); b.lineTo(0, 52); b.fill();
+  lamp = document.createElement('canvas'); lamp.width = lamp.height = 160; b = lamp.getContext('2d'); q = b.createRadialGradient(80, 80, 4, 80, 80, 80); q.addColorStop(0, 'rgba(255,205,120,.62)'); q.addColorStop(1, 'rgba(255,190,90,0)'); b.fillStyle = q; b.fillRect(0, 0, 160, 160);
+}
+glows();
+
+/* ---------- gambar tiap frame ---------- */
+const KATA = ['Ayo, rek!', 'Suwe tenan!', 'Telat kerjo iki!', 'Tin! Tin!', 'Panas, rek!', 'Maju, Pak!', 'Kapan flyover-e?', 'Sabar... sabar...', 'Wes ijo durung?'];
+let bubbles = [], pops = [], drops = [];
+function drawTrain(t) {
+  const front = -t.dir * (37 + t.d), n = 5, cl = t.len / n; // d dihitung ke tepi jalan
+  for (let i = 0; i < n; i++) {
+    const a = front - t.dir * i * cl, b0 = a - t.dir * (cl - 5), y = Math.min(a, b0), h = cl - 5, x = t.x - 12; if (y > 1000 || y < -1200) continue;
+    g.fillStyle = '#0005'; g.fillRect(x + 7, y + 6, 24, h); g.fillStyle = '#e9ecee'; g.beginPath(); g.roundRect(x, y, 24, h, i ? 2 : 6); g.fill();
+    g.fillStyle = '#d5472b'; g.fillRect(x, y + 4, 3.500, h - 8); g.fillRect(x + 20.500, y + 4, 3.500, h - 8); g.fillStyle = '#28408f'; g.fillRect(x + 3.500, y + 4, 1.600, h - 8); g.fillRect(x + 18.900, y + 4, 1.600, h - 8);
+    g.fillStyle = '#b4babd'; for (let k = 0; k < 3; k++) g.fillRect(x + 7.500, y + 14 + k * (h - 28) / 2.600, 9, 13);
+    if (!i) { g.fillStyle = '#17242c'; g.fillRect(x + 4, t.dir > 0 ? y + h - 11 : y + 4, 16, 7); g.fillStyle = '#fff2b0'; g.fillRect(x + 3, t.dir > 0 ? y + h - 2.500 : y, 4, 2.500); g.fillRect(x + 17, t.dir > 0 ? y + h - 2.500 : y, 4, 2.500); }
+  }
+}
+function drawGate(x, y, len, a, dir) { // a 0 terangkat (terlihat pendek dari atas), 1 melintang di jalan
+  const n = len * (.2 + .8 * a), k = n / 6; g.fillStyle = '#0004'; g.fillRect(x + 3 + (1 - a) * 8, dir > 0 ? y : y - n, 3.500, n);
+  for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#fff' : '#e23b2e'; g.fillRect(x - 2, dir > 0 ? y + i * k : y - (i + 1) * k, 4, k + .2); }
+  g.fillStyle = '#2c3133'; g.fillRect(x - 5, y - 5, 10, 10); g.fillStyle = '#f4c430'; g.fillRect(x - 2.500, y - 2.500, 5, 5);
+}
+function draw() {
+  const light = S.shift.light, night = light === 'malam', dusk = light === 'sore' || light === 'pagi';
+  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(bg, 0, 0); g.setTransform(dpr * K, 0, 0, dpr * K, dpr * ox, dpr * oy);
+  const vis = S.veh.map(v => {
+    const a = Sim.pos(v.path, v.s), b = Sim.pos(v.path, v.s - v.len), r = Math.atan2(a[1] - b[1], a[0] - b[0]);
+    return { v, x: (a[0] + b[0]) / 2 - Math.sin(r) * v.jit * .5, y: (a[1] + b[1]) / 2 + Math.cos(r) * v.jit * .5, r };
+  }).filter(o => Math.abs(o.x * K + ox - W / 2) < W / 2 + 60 && Math.abs(o.y * K + oy - H / 2) < H / 2 + 60);
+  g.fillStyle = '#0004'; for (const o of vis) { g.save(); g.translate(o.x + 3, o.y + 4); g.rotate(o.r); g.beginPath(); g.roundRect(-o.v.len / 2, -o.v.w / 2, o.v.len, o.v.w, 3); g.fill(); g.restore(); }
+  for (const o of vis) {
+    const v = o.v; g.save(); g.translate(o.x, o.y); g.rotate(o.r); g.drawImage(sprite(v), -v.len / 2 - 4, -v.w / 2 - 4, v.len + 8, v.w + 8);
+    if (v.v < 10) { g.fillStyle = '#ff3a2a'; const m = v.type === 'motor'; m ? g.fillRect(-v.len / 2 - .5, -1, 1.500, 2) : (g.fillRect(-v.len / 2 - .4, -v.w / 2 + 1, 1.800, 3), g.fillRect(-v.len / 2 - .4, v.w / 2 - 4, 1.800, 3)); }
+    if (v.type === 'ambulans') { const f = Math.floor(clock * 5) % 2; g.fillStyle = f ? '#ff2a1a' : '#2a6bff'; g.fillRect(3, -6, 3, 5); g.fillStyle = f ? '#2a6bff' : '#ff2a1a'; g.fillRect(3, 1, 3, 5); }
+    g.restore();
+  }
+  for (const t of S.trains) drawTrain(t);
+  drawGate(220, -42, 39, S.gate, 1); drawGate(302, 42, 39, S.gate, -1);
+  if (S.gateWant || S.trains.some(t => t.hail && !t.clear)) { const f = Math.floor(clock * 3) % 2; for (const [x, y] of [[212, -45], [309, 45]]) for (const i of [0, 1]) { g.fillStyle = f === i ? '#ff2a1a' : '#5b1914'; g.beginPath(); g.arc(x + (i ? 4 : -4), y, 3.200, 0, TAU); g.fill(); } }
+  if (light !== 'siang') { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; g.fillStyle = TINT[light]; g.fillRect(0, 0, cv.width, cv.height); g.restore(); }
+  if (night || dusk) {
+    g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = night ? .9 : .28;
+    for (const o of vis) { const v = o.v; g.save(); g.translate(o.x, o.y); g.rotate(o.r); const m = v.type === 'motor'; g.drawImage(beam, v.len / 2 - 1, m ? -14 : -22, m ? 55 : 80, m ? 28 : 44); g.restore(); }
+    for (const t of S.trains) { g.save(); g.translate(t.x, -t.dir * (37 + t.d)); g.rotate(t.dir * Math.PI / 2); g.drawImage(beam, 0, -45, 240, 90); g.restore(); }
+    if (night) for (let y = -700; y <= 700; y += 140) for (const x of [-78, 78]) if (Math.abs(y) > 20) g.drawImage(lamp, x - 75, y - 75, 150, 150); if (night) for (const x of [-420, -230, 200, 340, 500]) g.drawImage(lamp, x - 70, -110, 140, 140); g.restore();
+  }
+  if (S.shift.rain && !calm) { g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.strokeStyle = '#cfe0ff66'; g.lineWidth = 1.200; g.beginPath(); if (drops.length < 130) for (let i = 0; i < 130; i++) drops.push([Math.random(), Math.random(), .7 + Math.random() * .6]); for (const d of drops) { const y = ((d[1] + clock * d[2] * 1.300) % 1) * (H + 40) - 20, x = ((d[0] + 1 - clock * d[2] * .12 % 1) % 1) * W; g.moveTo(x, y); g.lineTo(x - 3, y + 16); } g.stroke(); g.restore(); }
+  /* penanda di atas gelap malam */
+  const eta = Math.min(99, ...S.trains.filter(t => !t.clear).map(t => t.d / Sim.T.V));
+  if (eta < 10) for (const v of S.onRail()) { if (v.v > 30) continue; const o = vis.find(q => q.v === v); if (!o) continue; g.strokeStyle = Math.floor(clock * 6) % 2 ? '#ff3a2a' : '#fff'; g.lineWidth = 2.500; g.beginPath(); g.arc(o.x, o.y, v.len * .72, 0, TAU); g.stroke(); }
+  for (const o of vis) if (o.v.type === 'ambulans' && !o.v.counted) { const r = 24 + (clock * 26 % 14); g.strokeStyle = o.v.late ? '#ff3a2a' : '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(o.x, o.y, r, 0, TAU); g.stroke(); }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; const fs = Math.max(11, 13 / K); g.font = `700 ${fs}px Overpass,sans-serif`;
+  bubbles = bubbles.filter(b => b.t > clock && b.v.v < 25);
+  for (const b of bubbles) { const o = vis.find(q => q.v === b.v); if (!o) continue; const w = g.measureText(b.k).width + fs, y = o.y - 14 - fs; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(o.x - w / 2, y - fs * .8, w, fs * 1.600, fs * .5); g.moveTo(o.x - 4, y + fs * .75); g.lineTo(o.x, y + fs * 1.300); g.lineTo(o.x + 4, y + fs * .75); g.fill(); g.fillStyle = '#10251d'; g.fillText(b.k, o.x, y + 1); }
+  pops = pops.filter(p => p.t > clock); for (const p of pops) { const f = 1 - (p.t - clock) / 1.600; g.globalAlpha = Math.min(1, (1 - f) * 2.500); g.font = `900 ${fs * 1.500}px Overpass,sans-serif`; g.lineWidth = 4 / K; g.strokeStyle = '#10251d'; g.lineJoin = 'round'; g.strokeText(p.k, p.x, p.y - f * 26); g.fillStyle = p.c; g.fillText(p.k, p.x, p.y - f * 26); g.globalAlpha = 1; }
+}
+
+/* ---------- papan info ---------- */
+let msgUntil = 0, tips = {};
+function say(t, d = 3.200) { $('pesan').textContent = t; $('pesan').hidden = false; msgUntil = clock + d; }
+const tip = (k, t) => { if (!tips[k]) { tips[k] = 1; say(t, 5); } };
+const setT = (id, t) => { const e = $(id); if (e.textContent !== String(t)) e.textContent = t; };
+const jam = h => { h = (h % 24 + 24) % 24; const m = Math.floor(h % 1 * 60); return String(Math.floor(h)).padStart(2, '0') + '.' + String(m).padStart(2, '0'); };
+function hud() {
+  const sh = S.shift; setT('jam', sh.dur === Infinity ? Math.floor(S.t / 60) + '.' + String(Math.floor(S.t % 60)).padStart(2, '0') : jam(sh.jam + S.t / sh.dur * 2)); setT('lolos', sh.target ? S.passed + ' / ' + sh.target : S.passed);
+  $('fill').style.transform = `scaleX(${Math.min(1, S.anger / 100)})`; $('fill').classList.toggle('gawat', S.anger > 60); $('bar').setAttribute('aria-valuenow', Math.round(S.anger));
+  [...$('hidup').children].forEach((e, i) => e.classList.toggle('off', i >= S.lives));
+  for (const a of Sim.ARMS) {
+    const e = $('arm' + a), n = S.queue(a); e.dataset.l = S.light[a]; e.classList.toggle('padat', n > 16); e.classList.toggle('tunggu', !!S.want[a] && S.light[a] === 'r'); const m = e.querySelector('em'); if (m.textContent !== '' + n) { m.textContent = n; e.setAttribute('aria-label', `${ARAH[a][0]}, lampu ${{ r: 'merah', y: 'kuning', g: 'hijau' }[S.light[a]]}, antre ${n}`); }
+  }
+  const near = S.trains.filter(t => t.hail && !t.clear).sort((a, b) => a.d - b.d), t = near[0], lock = S.locked(); $('kereta').hidden = !t;
+  if (t) {
+    const sec = Math.max(0, Math.ceil(t.d / Sim.T.V)), rel = S.onRail().filter(v => v.v < 30).length; setT('eta', t.held && !t.go ? '!' : t.go && t.d < 60 ? '' : sec);
+    setT('ket', t.held && !t.go ? (S.gateWant ? 'Kereta tertahan, kosongkan rel' : 'Kereta tertahan, tutup palang') : t.go ? 'KA ' + t.name + ' melintas' : rel ? 'Ada kendaraan di rel, beri hijau arah Sedati' : 'KA ' + t.name + ' dari ' + (t.dir > 0 ? 'utara' : 'selatan')); $('kereta').classList.toggle('bahaya', !t.go && (t.held || rel > 0 || sec < 6 && !S.gateWant));
+  }
+  const p = $('palang'); p.classList.toggle('tutup', !!S.gateWant); p.classList.toggle('ayo', !S.gateWant && !!t && t.d / Sim.T.V < 8);
+  setT('palangT', S.gateWant ? 'Buka palang' : 'Tutup palang'); setT('palangK', S.gateWant ? (lock ? 'Terkunci, kereta lewat' : near.length ? 'Kereta segera tiba' : 'Rel aman, buka lagi') : 'Rel terbuka');
+  const cd = (id, left, act, max, txt) => { $(id).style.setProperty('--cd', act > 0 ? 0 : left / max); setT(id + 'K', act > 0 ? 'Aktif ' + Math.ceil(act) + ' dtk' : left > 0 ? Math.ceil(left) + ' dtk lagi' : txt); };
+  cd('peluit', S.whistleCd, S.whistle, 24, 'Semua gas'); cd('rekayasa', S.banCd, S.ban, 25, 'Larang belok kanan');
+  if (msgUntil && clock > msgUntil) { $('pesan').hidden = true; msgUntil = 0; }
+}
+const pop = (k, x, y, c = '#ffc91f') => pops.push({ k, x, y, c, t: clock + 1.600 });
+function events() {
+  const live = mode === 'main';
+  for (const e of S.ev.splice(0)) {
+    if (e.type === 'trainok') { pop('Kereta aman +100', 262, -60); if (live) { sfx.train(); sfx.good(); } }
+    if (!live) continue;
+    if (e.type === 'click') sfx.click(); if (e.type === 'gate') sfx.click();
+    if (e.type === 'locked') say('Palang terkunci sampai kereta lewat', 1.800);
+    if (e.type === 'train') { sfx.bell(0); tip('kereta', 'Kereta mendekat. Tutup palang, tapi jangan terlalu dini.'); }
+    if (e.type === 'held') { sfx.bad(); sfx.train(); say(e.open ? 'Kereta mengerem darurat, palang belum tertutup!' : 'Kereta mengerem darurat, rel belum kosong!', 4); }
+    if (e.type === 'trainclear') tip('buka', 'Kereta sudah lewat. Buka palang lagi.');
+    if (e.type === 'whistle') { sfx.whistle(); say('Priiit! Semua gas pol', 2); } if (e.type === 'ban') { sfx.whistle(); say('Belok kanan dilarang, lurus ke Sruni dulu', 2.600); }
+    if (e.type === 'amb') { sfx.siren(); say('Ambulans dari arah ' + ARAH[e.arm][0] + ', beri hijau!', 3.600); }
+    if (e.type === 'ambdone' && e.ok) { sfx.good(); say('Ambulans lolos tepat waktu, +200', 2.600); } if (e.type === 'amblate') { sfx.bad(); say('Ambulans terlalu lama tertahan', 3); }
+  }
+}
+
+/* ---------- putaran utama ---------- */
+let last = 0, acc = 0, bell = 0, hornT = 3, sirT = 0;
+function frame(now) {
+  const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
+  if (mode !== 'jeda') {
+    clock += dt; acc += dt; while (acc >= 1 / 60) { acc -= 1 / 60; if (mode === 'menu') S.bot(1 / 60); if (mode !== 'hasil') S.step(1 / 60); }
+    events(); if (mode === 'menu' && S.over) attract();
+    if ((hornT -= dt) < 0) {
+      const w = S.veh.filter(v => v.wait > 9 && v.v < 8 && v.s > -300); hornT = Math.max(.7, 3.600 - w.length * .1); if (w.length && mode !== 'hasil') { bubbles.push({ v: w[Math.floor(Math.random() * w.length)], k: KATA[Math.floor(Math.random() * KATA.length)], t: clock + 2.400 }); if (mode === 'main') sfx.horn(); }
+    }
+    if (mode === 'main') {
+      if (S.trains.some(t => t.hail && !t.clear) && clock > bell) { bell = clock + .42; sfx.bell(Math.floor(clock / .42) % 2); }
+      if (S.veh.some(v => v.type === 'ambulans' && !v.counted) && clock > sirT) { sirT = clock + 1.700; sfx.siren(); }
+      hud(); if (S.over) finish();
+    }
+  }
+  draw(); requestAnimationFrame(frame);
+}
+
+/* ---------- layar ---------- */
+const open = i => i === 0 || !!save.star[Sim.SHIFTS[i - 1].id] || (i === 5 && !!save.star.kerja);
+function menu() {
+  $('shift').innerHTML = Sim.SHIFTS.map((s, i) => `<button data-i="${i}" ${open(i) ? '' : 'disabled'}><strong>${s.name}${s.target ? `<span class="bin">${[1, 2, 3].map(n => BIN((save.star[s.id] || 0) >= n)).join('')}</span>` : ''}</strong><span>${open(i) ? s.note + (s.target ? '' : save.best ? ' Rekor ' + save.best + ' kendaraan' : '') : i === 5 ? 'Terbuka setelah Berangkat kerja' : 'Selesaikan ' + Sim.SHIFTS[i - 1].name + ' dulu'}</span></button>`).join('');
+}
+function attract() { const s = Object.assign({}, Sim.SHIFTS[3], { light: 'siang' }); S = Sim.create(s, Math.random() * 1e9); for (let i = 0; i < 240; i++) { S.bot(1 / 30); S.step(1 / 30); } S.ev.length = 0; bubbles = []; pops = []; }
+function toMenu() { mode = 'menu'; menu(); attract(); $('main').hidden = true; $('layar').hidden = false; $('layar').className = 'awal'; $('menu').hidden = false; $('hasil').hidden = true; resize(); }
+function start(i) {
+  audio(); cur = i; const sh = Sim.SHIFTS[i]; S = Sim.create(sh, Math.random() * 1e9); mode = 'main'; bubbles = []; pops = []; acc = 0; $('layar').hidden = true; $('main').hidden = false; $('pesan').hidden = true; setT('namaShift', sh.name);
+  $('hidup').innerHTML = '<svg viewBox="0 0 18 20"><path d="M5 1h8a3 3 0 0 1 3 3v9a3 3 0 0 1-2.500 3l2 3h-2.500l-1.500-2h-5L5 19H2.500l2-3A3 3 0 0 1 2 13V4a3 3 0 0 1 3-3zM4.500 5v4h9V5z"/></svg>'.repeat(3); hud(); resize();
+  if (i === 0 && !save.star.pagi) say('Ketuk papan arah untuk memberi lampu hijau', 6); else say(sh.target ? 'Loloskan ' + sh.target + ' kendaraan sebelum shift selesai' : 'Bertahan selama mungkin', 3.500);
+}
+function panel(html) { $('hasil').innerHTML = html; $('menu').hidden = true; $('hasil').hidden = false; $('layar').className = ''; $('layar').hidden = false; $('layar').scrollTop = 0; $('hasil').querySelector('button').focus({ preventScroll: true }); }
+function finish() {
+  mode = 'hasil'; $('kereta').hidden = true; $('pesan').hidden = true; const o = S.over, sh = S.shift, end = sh.dur === Infinity; let rec = false;
+  if (o.win) { save.star[sh.id] = Math.max(save.star[sh.id] || 0, o.stars); sfx.win(); } else sfx.bad(); if (end && S.passed > save.best) { save.best = S.passed; rec = true; } store();
+  const why = { kereta: ['Tiga kereta tertahan', 'Daop 8 menelepon. Tutup palang lebih awal dan pastikan antrean arah Sedati tidak berhenti di atas rel.'], emosi: ['Warga meledak', 'Terlalu banyak yang menunggu terlalu lama. Bagi giliran hijau dan buka palang begitu kereta lewat.'], target: ['Target belum tercapai', `Kurang ${sh.target - S.passed} kendaraan. Buka arah yang berhadapan bersamaan supaya arus lebih deras.`] }[o.why];
+  const h = o.win ? 'Shift beres' : rec ? 'Rekor baru' : why[0], p = o.win ? (o.stars === 3 ? 'Gedangan lancar jaya. Warga sampai tidak percaya.' : S.heldCount ? 'Target tercapai. Bintang berikutnya: jangan ada kereta yang tertahan.' : 'Target tercapai. Bintang berikutnya: jaga emosi warga di bawah 60%.') : why[1], nx = o.win && cur < 5;
+  panel(`<h2>${h}</h2>${end ? '' : `<div class="bin">${[1, 2, 3].map(n => BIN(o.win && o.stars >= n)).join('')}</div>`}<p>${p}</p><ul><li>Kendaraan lolos<b>${S.passed}${sh.target ? ' / ' + sh.target : ''}</b></li><li>Kereta tertahan<b>${S.heldCount}</b></li><li>Emosi tertinggi<b>${Math.round(S.peak)}%</b></li><li>Skor<b>${S.score.toLocaleString('id-ID')}</b></li></ul><div class="aksi">${nx ? '<button data-a="next">Shift berikutnya</button>' : ''}<button data-a="lagi">Main lagi</button><button data-a="menu">Pilih shift</button></div>`);
+}
+function pause() { if (mode === 'main') { mode = 'jeda'; panel('<h2>Jeda</h2><p>Lalu lintas berhenti menunggu Anda.</p><div class="aksi"><button data-a="lanjut">Lanjut</button><button data-a="lagi">Ulangi shift</button><button data-a="menu">Pilih shift</button></div>'); } else if (mode === 'jeda') { mode = 'main'; $('layar').hidden = true; } }
+$('shift').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) start(+b.dataset.i); });
+$('hasil').addEventListener('click', e => { const a = e.target.closest('button')?.dataset.a; if (a === 'next') start(cur + 1); if (a === 'lagi') start(cur); if (a === 'menu') toMenu(); if (a === 'lanjut') pause(); });
+const act = { palang: () => S.toggleGate(), peluit: () => S.useWhistle(), rekayasa: () => S.useBan() };
+for (const k in act) $(k).addEventListener('click', () => { if (mode === 'main') { audio(); act[k](); } });
+$('jeda').addEventListener('click', pause);
+const muteUi = () => { $('gel').style.display = save.mute ? 'none' : ''; $('suara').setAttribute('aria-pressed', !save.mute); if (ac) ac.out.gain.value = save.mute ? 0 : .5; };
+$('suara').addEventListener('click', () => { save.mute = !save.mute; store(); muteUi(); });
+addEventListener('keydown', e => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if ((k === 'escape' || k === 'p') && (mode === 'main' || mode === 'jeda')) return pause(); if (k === 'm') return $('suara').click(); if (mode !== 'main') return;
+  const a = { arrowup: 'N', w: 'N', arrowright: 'E', d: 'E', arrowdown: 'S', s: 'S', arrowleft: 'W', a: 'W' }[k]; if (a) { e.preventDefault(); S.tap(a); } if (k === ' ') { e.preventDefault(); act.palang(); } if (k === 'q') act.peluit(); if (k === 'e') act.rekayasa();
+});
+addEventListener('keyup', e => { if (e.key === ' ' && mode === 'main') e.preventDefault(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'main') pause(); });
+addEventListener('resize', resize); let hudH = 0; const ro = new ResizeObserver(() => { const h = $('hud').offsetHeight; if (h && h !== hudH) { hudH = h; resize(); } }); ro.observe($('hud')); if (document.fonts) document.fonts.ready.then(() => resize());
+muteUi(); toMenu(); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
